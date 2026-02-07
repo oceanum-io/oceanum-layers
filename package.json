@@ -1,0 +1,63 @@
+{
+  "name": "@oceanum/deck-gl-datamesh-layers",
+  "version": "0.1.0",
+  "description": "deck.gl layers for visualising gridded data from Oceanum Datamesh zarr datasets",
+  "type": "module",
+  "module": "./dist/bundle.js",
+  "main": "./dist/bundle.js",
+  "exports": {
+    ".": {
+      "import": "./dist/bundle.js"
+    }
+  },
+  "files": [
+    "dist/*",
+    "README.md",
+    "LICENSE.md"
+  ],
+  "scripts": {
+    "build-clean": "rm -rf dist && mkdir dist",
+    "build-script": "vite build",
+    "build": "npm run build-clean && npm run build-script",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "example": "vite examples --port 3001"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/oceanum/deck-gl-datamesh-layers"
+  },
+  "keywords": [
+    "deck.gl",
+    "datamesh",
+    "oceanum",
+    "zarr",
+    "gridded",
+    "geospatial",
+    "visualization"
+  ],
+  "author": "Oceanum Ltd",
+  "license": "MIT",
+  "dependencies": {
+    "@oceanum/datamesh": "^2.0.0",
+    "@oceanum/deck-gl-grid": "^9.2.0"
+  },
+  "peerDependencies": {
+    "@deck.gl/core": "^9.2.0",
+    "@deck.gl/layers": "^9.2.0",
+    "@luma.gl/core": "^9.2.0"
+  },
+  "devDependencies": {
+    "@deck.gl/core": "^9.2.2",
+    "@deck.gl/layers": "^9.2.2",
+    "@deck.gl/react": "^9.2.2",
+    "@luma.gl/core": "^9.2.4",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "vite": "^7.2.2",
+    "vitest": "^3.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

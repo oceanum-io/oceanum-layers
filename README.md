@@ -1,93 +1,236 @@
-# Deck-gl datamesh layers
+# @oceanum/deck-gl-datamesh-layers
 
+deck.gl layers for visualising gridded data from [Oceanum Datamesh](https://oceanum.io/datamesh-environmental-data-platform/) zarr datasets.
 
-
-## Getting started
-
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-* [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
-```
-cd existing_repo
-git remote add origin https://gitlab.com/oceanum/deck-gl/deck-gl-datamesh-layers.git
-git branch -M main
-git push -uf origin main
-```
-
-## Integrate with your tools
-
-* [Set up project integrations](https://gitlab.com/oceanum/deck-gl/deck-gl-datamesh-layers/-/settings/integrations)
-
-## Collaborate with your team
-
-* [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
-
-## Test and Deploy
-
-Use the built-in continuous integration in GitLab.
-
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+This library wraps [@oceanum/deck-gl-grid](https://github.com/oceanum/deck-gl-grid) layers with automatic data fetching from pre-cached zarr archives on the Datamesh. It handles time/level dimension selection, viewport-based spatial chunk loading, and debounced fetching — all through a simple props-based API.
 
 ## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+```bash
+npm install @oceanum/deck-gl-datamesh-layers
+```
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+### Peer dependencies
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+```bash
+npm install @deck.gl/core @deck.gl/layers @luma.gl/core
+```
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+## Quick Start
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+```jsx
+import { DatameshPcolorLayer } from '@oceanum/deck-gl-datamesh-layers';
+import DeckGL from '@deck.gl/react';
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+const SERVICE_URL = 'https://zarr.datamesh.oceanum.io';
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+function App() {
+  const [time, setTime] = useState('2024-01-15T00:00:00Z');
+
+  const layers = [
+    new DatameshPcolorLayer({
+      id: 'wave-height',
+      serviceUrl: SERVICE_URL,
+      authHeaders: { Authorization: `Bearer ${token}` },
+      datasource: 'oceanum_wave_glob05',
+      variable: 'hs',
+      time,
+      colormap: {
+        scale: ['#313695', '#4575b4', '#74add1', '#abd9e9',
+                '#fee090', '#fdae61', '#f46d43', '#d73027'],
+        domain: [0, 1, 2, 3, 4, 5, 6, 8],
+      },
+      opacity: 0.8,
+    }),
+  ];
+
+  return <DeckGL layers={layers} />;
+}
+```
+
+## Layers
+
+### DatameshPcolorLayer
+
+Renders a scalar variable as coloured grid cells.
+
+```javascript
+new DatameshPcolorLayer({
+  id: 'sst',
+  serviceUrl: 'https://zarr.datamesh.oceanum.io',
+  datasource: 'my_dataset',
+  variable: 'temperature',   // scalar variable name
+  time: '2024-01-15T00:00:00Z',
+  colormap: { scale: [...], domain: [...] },
+});
+```
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `variable` | `string` | *required* | Scalar variable name in the zarr dataset |
+| `color` | `[r,g,b]` | `[200,200,200]` | Fallback colour when no colormap |
+| `material` | `boolean\|object` | `false` | Phong material for lighting |
+
+### DatameshParticleLayer
+
+Renders animated particles flowing through a vector field.
+
+```javascript
+new DatameshParticleLayer({
+  id: 'wind',
+  serviceUrl: 'https://zarr.datamesh.oceanum.io',
+  datasource: 'era5_wind',
+  uVariable: 'u10',           // u/v pair
+  vVariable: 'v10',
+  time: '2024-01-15T00:00:00Z',
+  npart: 5000,
+  speed: 2.0,
+});
+```
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `uVariable` | `string` | — | U (eastward) component variable |
+| `vVariable` | `string` | — | V (northward) component variable |
+| `magnitudeVariable` | `string` | — | Magnitude variable (alternative to u/v) |
+| `directionVariable` | `string` | — | Direction variable (alternative to u/v) |
+| `speed` | `number` | `1.0` | Animation speed multiplier |
+| `npart` | `number` | `1000` | Number of particles |
+| `size` | `number` | `3` | Particle size in pixels |
+| `length` | `number` | `12` | Particle trail length |
+| `directionConvention` | `string` | `'NAUTICAL_FROM'` | `'NAUTICAL_FROM'`, `'NAUTICAL_TO'`, or `'CARTESIAN_RADIANS'` |
+
+Provide either (`uVariable` + `vVariable`) **or** (`magnitudeVariable` + `directionVariable`).
+
+### DatameshPartmeshLayer
+
+Renders mesh-based arrows for a vector field. Same variable props as ParticleLayer.
+
+```javascript
+new DatameshPartmeshLayer({
+  id: 'currents',
+  serviceUrl: 'https://zarr.datamesh.oceanum.io',
+  datasource: 'ocean_currents',
+  uVariable: 'uo',
+  vVariable: 'vo',
+  time: '2024-01-15T00:00:00Z',
+});
+```
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `uVariable` / `vVariable` | `string` | — | Vector component pair |
+| `magnitudeVariable` / `directionVariable` | `string` | — | Alternative vector pair |
+| `speed` | `number` | `1.0` | Animation speed multiplier |
+| `size` | `number` | `3` | Arrow size in pixels |
+| `directionConvention` | `string` | `'NAUTICAL_FROM'` | Direction convention |
+
+### DatameshContourLayer
+
+Renders contour lines with labels for a scalar variable.
+
+```javascript
+new DatameshContourLayer({
+  id: 'pressure',
+  serviceUrl: 'https://zarr.datamesh.oceanum.io',
+  datasource: 'era5_surface',
+  variable: 'msl',
+  time: '2024-01-15T00:00:00Z',
+  levels: [990, 995, 1000, 1005, 1010, 1015, 1020, 1025],
+});
+```
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `variable` | `string` | *required* | Scalar variable name |
+| `levels` | `number[]` | `[]` | Contour level values |
+| `labelSize` | `number` | `12` | Label font size |
+| `labelColor` | `[r,g,b,a]` | `[255,255,255,255]` | Label colour |
+| `smoothing` | `boolean` | `false` | Smooth contour lines |
+| `numLabels` | `number` | `1` | Labels per contour line |
+
+## Common Props
+
+All layers share these props:
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `serviceUrl` | `string` | *required* | Root URL of the zarr service. Datasets are at `serviceUrl/datasource` |
+| `authHeaders` | `object` | `{}` | HTTP headers for authentication (e.g. `{ Authorization: 'Bearer ...' }`) |
+| `datasource` | `string` | *required* | Dataset name (subpath of the service URL) |
+| `instance` | `string` | latest | Zarr group name. Defaults to the latest (last lexicographically) |
+| `time` | `string\|Date` | first | ISO 8601 string or `Date`. Resolved to nearest available time step |
+| `level` | `number` | `0` | 0-based index into the level dimension |
+| `colormap` | `object` | `null` | `{ scale: string[], domain: number[] }` |
+| `opacity` | `number` | `1.0` | Layer opacity (0-1) |
+| `altitude` | `number` | `0.0` | Altitude offset |
+| `globalWrap` | `boolean` | `false` | Wrap across the antimeridian |
+| `scale` | `number` | `1.0` | Value multiplier before colormapping |
+| `offset` | `number` | `0.0` | Value offset before colormapping |
+| `pickable` | `boolean` | `false` | Enable picking |
+| `visible` | `boolean` | `true` | Layer visibility |
+| `viewportPadding` | `number` | `0.1` | Spatial padding fraction beyond viewport edges |
+| `debounceWait` | `number` | `100` | Debounce delay (ms) for slice requests |
+| `onDataLoad` | `function` | — | Called when metadata loads. Receives `{ dataset, times, nlevels, instance }` |
+| `onError` | `object` | — | Error hooks object (see below) |
+
+## Zarr Dataset Structure
+
+The zarr archives are expected to have:
+
+- A `_coordinates` attribute in the root `.zattrs` mapping dimension roles:
+  ```json
+  { "x": "longitude", "y": "latitude", "t": "time", "z": "level" }
+  ```
+- Dimensions: `(time, [level], latitude, longitude)`
+- One or more instance groups at the root level (optional)
+
+## Error Hooks
+
+The `onError` prop accepts per-state callbacks:
+
+```javascript
+onError: {
+  onMetadataError:   (err) => { /* dataset open failed */ },
+  onChunkError:      (err) => { /* chunk fetch failed */ },
+  onVariableError:   (err) => { /* variable not found */ },
+  onValidationError: (err) => { /* invalid props */ },
+}
+```
+
+| Hook | When | Layer Behaviour |
+|------|------|-----------------|
+| `onMetadataError` | Dataset open fails | Renders nothing |
+| `onChunkError` | Chunk fetch fails | Keeps last valid slice |
+| `onVariableError` | Variable not found in dataset | Renders nothing |
+| `onValidationError` | Invalid prop combination | Renders nothing |
+
+Each error object includes `{ type, datasource, message, cause }` plus type-specific fields. See [SPEC.md](./SPEC.md) for full details.
+
+## How It Works
+
+1. **Metadata open** — On mount (or when `datasource`/`instance` changes), the layer opens the zarr archive via `Dataset.zarr()` from `@oceanum/datamesh`, fetching consolidated metadata
+2. **Coordinate discovery** — Uses `dataset.coordkeys` (parsed from `_coordinates` in `.zattrs`) to identify dimension variable names
+3. **Viewport-driven chunk loading** — Maps the deck.gl viewport bbox to lat/lon index ranges. Only zarr chunks intersecting the visible area at the selected time/level are fetched via `DataVar.get()`
+4. **Debounced updates** — Time, level, and viewport changes are coalesced through a single debounced slice request
+5. **IndexedDB caching** — The `CachedHTTPStore` in `@oceanum/datamesh` caches fetched chunks, so revisiting a time step or viewport region is instant
+
+## Development
+
+```bash
+# Install dependencies
+npm install
+
+# Run tests
+npm test
+
+# Build
+npm run build
+
+# Run example
+npm run example
+```
 
 ## License
-For open source projects, say how it is licensed.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+MIT - Oceanum Ltd
