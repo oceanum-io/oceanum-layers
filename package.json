@@ -1,7 +1,7 @@
 {
-  "name": "@oceanum/deck-gl-datamesh-layers",
+  "name": "@oceanum/layers",
   "version": "0.1.0",
-  "description": "deck.gl layers for visualising gridded data from Oceanum Datamesh zarr datasets",
+  "description": "deck.gl layers for visualising gridded data from Oceanum",
   "type": "module",
   "module": "./dist/bundle.js",
   "main": "./dist/bundle.js",
@@ -21,15 +21,15 @@
     "build": "npm run build-clean && npm run build-script",
     "test": "vitest run",
     "test:watch": "vitest",
-    "example": "vite examples --port 3001"
+    "example": "vite examples --port 3001",
+    "docs": "jsdoc -c jsdoc.json"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/oceanum/deck-gl-datamesh-layers"
+    "url": "https://github.com/oceanum/deck-gl-oceanum-layers"
   },
   "keywords": [
     "deck.gl",
-    "datamesh",
     "oceanum",
     "zarr",
     "gridded",
@@ -39,8 +39,8 @@
   "author": "Oceanum Ltd",
   "license": "MIT",
   "dependencies": {
-    "@oceanum/datamesh": "^2.0.0",
-    "@oceanum/deck-gl-grid": "^9.2.0"
+    "@oceanum/datamesh": "^0.7.2",
+    "@oceanum/deck-gl-grid": "file:../deck-gl-grid"
   },
   "peerDependencies": {
     "@deck.gl/core": "^9.2.0",
@@ -51,9 +51,15 @@
     "@deck.gl/core": "^9.2.2",
     "@deck.gl/layers": "^9.2.2",
     "@deck.gl/react": "^9.2.2",
-    "@luma.gl/core": "^9.2.4",
+    "@deck.gl/widgets": "^9.2.6",
+    "@luma.gl/core": "^9.2.6",
+    "@luma.gl/engine": "^9.2.6",
+    "clean-jsdoc-theme": "^4.3.0",
+    "jsdoc": "^4.0.5",
+    "mapbox-gl": "^3.18.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "react-map-gl": "^8.1.0",
     "vite": "^7.2.2",
     "vitest": "^3.0.0"
   },

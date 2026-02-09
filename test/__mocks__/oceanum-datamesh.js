@@ -1,4 +1,4 @@
-// Mock @oceanum/datamesh for testing
+// Mock @oceanum/datamesh for testing (module alias in vitest.config.js)
 export class Dataset {
   constructor(dimensions, variables, attributes, coordkeys, root) {
     this.dimensions = dimensions;

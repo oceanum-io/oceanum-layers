@@ -51,7 +51,7 @@ export function clampLevelIndex(index, nlevels) {
  * @param {Float64Array|number[]} coords - Coordinate values
  * @param {number} min - Lower bound
  * @param {number} max - Upper bound
- * @returns {[number, number]} [startIndex, endIndex]
+ * @returns {Array.<number>} [startIndex, endIndex]
  */
 export function indexRange(coords, min, max) {
   if (!coords || coords.length === 0) return [0, 0];
@@ -107,7 +107,7 @@ export function indexRange(coords, min, max) {
 }
 
 /**
- * Create a zarr slice spec for DataVar.get().
+ * Build a slice spec object for DataVar.get().
  * @param {number} start - Start index (inclusive)
  * @param {number} stop - Stop index (exclusive)
  * @returns {{ start: number, stop: number, step: null }}
@@ -118,15 +118,16 @@ function zarrSlice(start, stop) {
 
 /**
  * Slice a dataset at the given time index, level index, and spatial ranges.
- * Uses DataVar.get() to fetch only the required zarr chunks on demand.
+ * Uses DataVar.get() which handles zarr chunk fetching and reshaping
+ * (returns nested JS arrays for 2D data, flat arrays for 1D).
  *
  * @param {object} dataset - Dataset from Dataset.zarr()
  * @param {object} coordNames - { x, y, t?, z? } from dataset.coordkeys
  * @param {string[]} variableNames - Data variable names to slice
  * @param {number} timeIndex - Index into time dimension
  * @param {number} levelIndex - Index into level dimension
- * @param {[number, number]} latRange - [start, end] inclusive index range for latitude
- * @param {[number, number]} lonRange - [start, end] inclusive index range for longitude
+ * @param {Array.<number>} latRange - [start, end] inclusive index range for latitude
+ * @param {Array.<number>} lonRange - [start, end] inclusive index range for longitude
  * @returns {Promise<object>} { coords: { x: { data }, y: { data } }, data_vars: { [name]: { data } } }
  */
 export async function sliceDataset(
@@ -141,7 +142,7 @@ export async function sliceDataset(
   const coords = {};
   const dataVars = {};
 
-  // Slice coordinate arrays (spatial subset)
+  // Slice coordinate arrays (1D spatial subset)
   const xVar = dataset.variables[coordNames.x];
   const yVar = dataset.variables[coordNames.y];
 
@@ -161,16 +162,18 @@ export async function sliceDataset(
     const dims = variable.dimensions;
 
     // Build index spec based on dimension order
+    // Scalar index for time/level, string slice for spatial dims
     const indexSpec = dims.map((dim) => {
       if (coordNames.t && dim === coordNames.t) return timeIndex;
       if (coordNames.z && dim === coordNames.z) return levelIndex;
-      if (dim === coordNames.y)
-        return zarrSlice(latRange[0], latRange[1] + 1);
-      if (dim === coordNames.x)
-        return zarrSlice(lonRange[0], lonRange[1] + 1);
-      return null; // get all data for unknown dimensions
+      if (dim === coordNames.y) return zarrSlice(latRange[0], latRange[1] + 1);
+      if (dim === coordNames.x) return zarrSlice(lonRange[0], lonRange[1] + 1);
+      return null;
     });
 
+    // DataVar.get() returns properly shaped data:
+    // - 1D coords: flat array
+    // - 2D gridded: nested array (array of row arrays)
     const data = await variable.get(indexSpec);
     dataVars[varName] = { data };
   });

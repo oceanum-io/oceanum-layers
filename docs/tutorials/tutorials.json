@@ -1,0 +1,17 @@
+{
+  "getting-started": {
+    "title": "Getting Started"
+  },
+  "pcolor-layer": {
+    "title": "OceanumPcolorLayer"
+  },
+  "particle-layer": {
+    "title": "OceanumParticleLayer"
+  },
+  "partmesh-layer": {
+    "title": "OceanumPartmeshLayer"
+  },
+  "contour-layer": {
+    "title": "OceanumContourLayer"
+  }
+}

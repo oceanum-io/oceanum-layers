@@ -1,63 +1,70 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from "vitest";
 import {
   buildScalarDatakeys,
   buildVectorDatakeys,
   getVariableNames,
-} from '../src/utils/coordinates.js';
+} from "../src/utils/coordinates.js";
 
-describe('buildScalarDatakeys', () => {
-  it('builds datakeys for a scalar variable', () => {
+describe("buildScalarDatakeys", () => {
+  it("builds datakeys with magnitude", () => {
     const result = buildScalarDatakeys(
-      { x: 'longitude', y: 'latitude' },
-      'temperature',
+      { x: "longitude", y: "latitude" },
+      { magnitude: "temperature" },
     );
     expect(result).toEqual({
-      x: 'longitude',
-      y: 'latitude',
-      c: 'temperature',
+      x: "longitude",
+      y: "latitude",
+      c: "temperature",
     });
   });
-});
 
-describe('buildVectorDatakeys', () => {
-  it('builds datakeys for u/v components', () => {
-    const result = buildVectorDatakeys(
-      { x: 'lon', y: 'lat' },
-      { uVariable: 'u10', vVariable: 'v10' },
+  it("builds datakeys with xvector + yvector", () => {
+    const result = buildScalarDatakeys(
+      { x: "lon", y: "lat" },
+      { xvector: "u10", yvector: "v10" },
     );
-    expect(result).toEqual({ x: 'lon', y: 'lat', u: 'u10', v: 'v10' });
-  });
-
-  it('builds datakeys for magnitude/direction', () => {
-    const result = buildVectorDatakeys(
-      { x: 'lon', y: 'lat' },
-      { magnitudeVariable: 'wspd', directionVariable: 'wdir' },
-    );
-    expect(result).toEqual({ x: 'lon', y: 'lat', m: 'wspd', d: 'wdir' });
+    expect(result).toEqual({ x: "lon", y: "lat", u: "u10", v: "v10" });
   });
 });
 
-describe('getVariableNames', () => {
-  it('returns scalar variable', () => {
-    expect(getVariableNames({ variable: 'hs' })).toEqual(['hs']);
+describe("buildVectorDatakeys", () => {
+  it("builds datakeys for xvector + yvector", () => {
+    const result = buildVectorDatakeys(
+      { x: "lon", y: "lat" },
+      { xvector: "u10", yvector: "v10" },
+    );
+    expect(result).toEqual({ x: "lon", y: "lat", u: "u10", v: "v10" });
   });
 
-  it('returns u/v variables', () => {
-    expect(
-      getVariableNames({ uVariable: 'u10', vVariable: 'v10' }),
-    ).toEqual(['u10', 'v10']);
+  it("builds datakeys for magnitude + direction", () => {
+    const result = buildVectorDatakeys(
+      { x: "lon", y: "lat" },
+      { magnitude: "wspd", direction: "wdir" },
+    );
+    expect(result).toEqual({ x: "lon", y: "lat", m: "wspd", d: "wdir" });
+  });
+});
+
+describe("getVariableNames", () => {
+  it("returns magnitude", () => {
+    expect(getVariableNames({ magnitude: "hs" })).toEqual(["hs"]);
   });
 
-  it('returns magnitude/direction variables', () => {
-    expect(
-      getVariableNames({
-        magnitudeVariable: 'wspd',
-        directionVariable: 'wdir',
-      }),
-    ).toEqual(['wspd', 'wdir']);
+  it("returns xvector + yvector", () => {
+    expect(getVariableNames({ xvector: "u10", yvector: "v10" })).toEqual([
+      "u10",
+      "v10",
+    ]);
   });
 
-  it('returns empty for no variable props', () => {
+  it("returns magnitude + direction", () => {
+    expect(getVariableNames({ magnitude: "wspd", direction: "wdir" })).toEqual([
+      "wspd",
+      "wdir",
+    ]);
+  });
+
+  it("returns empty for no variable props", () => {
     expect(getVariableNames({})).toEqual([]);
   });
 });

@@ -4,58 +4,79 @@
  * The _coordinates attribute is parsed automatically by Dataset.zarr()
  * and made available as dataset.coordkeys. These utilities build the
  * datakeys object and extract variable names from layer props.
+ *
+ * Variable prop conventions:
+ *   magnitude  – scalar magnitude variable name
+ *   xvector    – x-component variable name
+ *   yvector    – y-component variable name
+ *   direction  – direction variable name
  */
 
 /**
- * Build the datakeys object for a scalar layer (pcolor, contour).
- * @param {{ x: string, y: string }} coordNames - From dataset.coordkeys
- * @param {string} variable - The scalar variable name
- * @returns {object} datakeys for @oceanum/deck-gl-grid
+ * Build datakeys for a scalar layer (pcolor, contour).
+ * Accepts magnitude (scalar) or xvector+yvector (vector components).
+ *
+ * @param {object} coordNames - Coordinate key mappings from `dataset.coordkeys`.
+ * @param {string} coordNames.x - Longitude coordinate name.
+ * @param {string} coordNames.y - Latitude coordinate name.
+ * @param {object} props - Layer props containing variable name references.
+ * @param {string} [props.xvector] - X-component variable name.
+ * @param {string} [props.yvector] - Y-component variable name.
+ * @param {string} [props.magnitude] - Scalar magnitude variable name.
+ * @returns {object} Datakeys mapping with keys `x`, `y`, and either `c` or `u`+`v`.
  */
-export function buildScalarDatakeys(coordNames, variable) {
-  return {
-    x: coordNames.x,
-    y: coordNames.y,
-    c: variable,
-  };
+export function buildScalarDatakeys(coordNames, props) {
+  const datakeys = { x: coordNames.x, y: coordNames.y };
+  if (props.xvector && props.yvector) {
+    datakeys.u = props.xvector;
+    datakeys.v = props.yvector;
+  } else {
+    datakeys.c = props.magnitude;
+  }
+  return datakeys;
 }
 
 /**
- * Build the datakeys object for a vector layer (particle, partmesh).
- * Supports either u/v components or magnitude/direction.
- * @param {{ x: string, y: string }} coordNames - From dataset.coordkeys
- * @param {object} vectorProps - { uVariable, vVariable } or { magnitudeVariable, directionVariable }
- * @returns {object} datakeys for @oceanum/deck-gl-grid
+ * Build datakeys for a vector layer (particle, partmesh).
+ * Accepts xvector+yvector or magnitude+direction.
+ *
+ * @param {object} coordNames - Coordinate key mappings from `dataset.coordkeys`.
+ * @param {string} coordNames.x - Longitude coordinate name.
+ * @param {string} coordNames.y - Latitude coordinate name.
+ * @param {object} props - Layer props containing variable name references.
+ * @param {string} [props.xvector] - X-component variable name.
+ * @param {string} [props.yvector] - Y-component variable name.
+ * @param {string} [props.magnitude] - Magnitude variable name.
+ * @param {string} [props.direction] - Direction variable name.
+ * @returns {object} Datakeys mapping with keys `x`, `y`, and either `u`+`v` or `m`+`d`.
  */
-export function buildVectorDatakeys(coordNames, vectorProps) {
-  const datakeys = {
-    x: coordNames.x,
-    y: coordNames.y,
-  };
-  if (vectorProps.uVariable && vectorProps.vVariable) {
-    datakeys.u = vectorProps.uVariable;
-    datakeys.v = vectorProps.vVariable;
-  } else if (
-    vectorProps.magnitudeVariable &&
-    vectorProps.directionVariable
-  ) {
-    datakeys.m = vectorProps.magnitudeVariable;
-    datakeys.d = vectorProps.directionVariable;
+export function buildVectorDatakeys(coordNames, props) {
+  const datakeys = { x: coordNames.x, y: coordNames.y };
+  if (props.xvector && props.yvector) {
+    datakeys.u = props.xvector;
+    datakeys.v = props.yvector;
+  } else {
+    datakeys.m = props.magnitude;
+    datakeys.d = props.direction;
   }
   return datakeys;
 }
 
 /**
  * Extract the list of data variable names from the layer's variable props.
- * @param {object} props - Layer props
- * @returns {string[]} Variable names to fetch
+ *
+ * @param {object} props - Layer props.
+ * @param {string} [props.magnitude] - Scalar magnitude variable name.
+ * @param {string} [props.xvector] - X-component variable name.
+ * @param {string} [props.yvector] - Y-component variable name.
+ * @param {string} [props.direction] - Direction variable name.
+ * @returns {string[]} Array of variable names to fetch from the dataset.
  */
 export function getVariableNames(props) {
   const names = [];
-  if (props.variable) names.push(props.variable);
-  if (props.uVariable) names.push(props.uVariable);
-  if (props.vVariable) names.push(props.vVariable);
-  if (props.magnitudeVariable) names.push(props.magnitudeVariable);
-  if (props.directionVariable) names.push(props.directionVariable);
+  if (props.magnitude) names.push(props.magnitude);
+  if (props.xvector) names.push(props.xvector);
+  if (props.yvector) names.push(props.yvector);
+  if (props.direction) names.push(props.direction);
   return names;
 }

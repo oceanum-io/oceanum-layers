@@ -1,135 +1,194 @@
 /**
- * Example application demonstrating @oceanum/deck-gl-datamesh-layers.
+ * Example application demonstrating @oceanum/deck-gl-oceanum-layers.
  *
  * Prerequisites:
- *   - A running zarr service with accessible datamesh datasources
+ *   - A running zarr service with accessible Oceanum datasources
  *   - A valid auth token (if required)
  *
  * To run:
  *   npm run example
  */
 
-import React, { useState, useCallback } from 'react';
-import { createRoot } from 'react-dom/client';
-import DeckGL from '@deck.gl/react';
-import { MapView } from '@deck.gl/core';
+import React, { useState, useCallback } from "react";
+import { createRoot } from "react-dom/client";
+import DeckGL from "@deck.gl/react";
+import { MapView } from "@deck.gl/core";
+import { Map } from "react-map-gl/mapbox";
+import "mapbox-gl/dist/mapbox-gl.css";
 import {
-  DatameshPcolorLayer,
-  DatameshParticleLayer,
-  DatameshContourLayer,
-} from '../src/index.js';
+  OceanumPcolorLayer,
+  OceanumParticleLayer,
+  OceanumPartmeshLayer,
+  OceanumContourLayer,
+} from "../src/index.js";
+
+const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
+const MAPBOX_STYLE =
+  import.meta.env.VITE_MAPBOX_STYLE || "mapbox://styles/mapbox/dark-v11";
 
 // Replace with your zarr service URL and auth token
-const SERVICE_URL = null; // e.g. 'https://zarr.datamesh.oceanum.io'
-const AUTH_HEADERS = {}; // e.g. { Authorization: 'Bearer YOUR_TOKEN' }
-
+const SERVICE_URL = "http://localhost:8001"; // e.g. 'https://layers.apps.oceanum.io'
+const AUTH_HEADERS = {
+  "X-DATAMESH-TOKEN": import.meta.env.VITE_DATAMESH_TOKEN,
+};
 const INITIAL_VIEW_STATE = {
-  longitude: 174,
-  latitude: -41,
+  longitude: 124,
+  latitude: -20,
   zoom: 5,
   pitch: 0,
   bearing: 0,
 };
 
 function App() {
-  const [time, setTime] = useState('2024-01-15T00:00:00Z');
+  const [time, setTime] = useState("2024-01-15T00:00:00Z");
   const [level, setLevel] = useState(0);
   const [availableTimes, setAvailableTimes] = useState([]);
   const [nlevels, setNlevels] = useState(0);
-  const [activeLayer, setActiveLayer] = useState('pcolor');
+  const [activeLayer, setActiveLayer] = useState("pcolor");
 
   const handleDataLoad = useCallback(({ times, nlevels, instance }) => {
-    setAvailableTimes(times);
+    setAvailableTimes((prev) => {
+      if (prev.length === 0 && times.length > 0) {
+        setTime(times[0].toISOString());
+      }
+      return times;
+    });
     setNlevels(nlevels);
-    console.log(`Loaded instance: ${instance}, ${times.length} time steps, ${nlevels} levels`);
+    console.log(
+      `Loaded instance: ${instance}, ${times.length} time steps, ${nlevels} levels`,
+    );
   }, []);
 
   const errorHooks = {
-    onMetadataError: (err) => console.error('Metadata error:', err.message),
-    onChunkError: (err) => console.warn('Chunk error:', err.message),
-    onVariableError: (err) => console.error('Variable error:', err.message, 'Available:', err.availableVariables),
-    onValidationError: (err) => console.error('Validation error:', err.message),
+    onMetadataError: (err) => console.error("Metadata error:", err.message),
+    onChunkError: (err) => console.warn("Chunk error:", err.message),
+    onVariableError: (err) =>
+      console.error(
+        "Variable error:",
+        err.message,
+        "Available:",
+        err.availableVariables,
+      ),
+    onValidationError: (err) => console.error("Validation error:", err.message),
   };
 
   if (!SERVICE_URL) {
     return (
-      <div style={{ padding: 40, fontFamily: 'sans-serif' }}>
+      <div style={{ padding: 40, fontFamily: "sans-serif" }}>
         <h2>deck-gl-datamesh-layers Example</h2>
         <p>
-          To run this example, edit <code>examples/app.jsx</code> and set
-          the <code>SERVICE_URL</code> to your zarr service endpoint.
+          To run this example, edit <code>examples/app.jsx</code> and set the{" "}
+          <code>SERVICE_URL</code> to your layer service endpoint.
         </p>
-        <pre>{`const SERVICE_URL = 'https://zarr.datamesh.oceanum.io';
-const AUTH_HEADERS = { Authorization: 'Bearer YOUR_TOKEN' };`}</pre>
+        <pre>{`const SERVICE_URL = 'https://layers.apps.oceanum.io';
+const AUTH_HEADERS = { X-DATAMESH-TOKEN: 'YOUR_TOKEN' };`}</pre>
       </div>
     );
   }
 
+  const COLORMAP = {
+    scale: [
+      "#6271b7",
+      "#39619f",
+      "#4a94a9",
+      "#4d8d7b",
+      "#53a553",
+      "#359f35",
+      "#a79d51",
+      "#9f7f3a",
+      "#a16c5c",
+      "#813a4e",
+      "#af5088",
+      "#754a93",
+      "#6d61a3",
+      "#44698d",
+      "#5c9098",
+      "#7d44a5",
+      "#e7d7d7",
+      "#dbd487",
+      "#cdca70",
+      "#808080",
+    ],
+    domain: [
+      0, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 24, 27, 29, 36, 46, 51, 77, 104,
+    ],
+  };
+
   const layers = [];
 
-  if (activeLayer === 'pcolor') {
+  if (activeLayer === "pcolor") {
     layers.push(
-      new DatameshPcolorLayer({
-        id: 'wave-height',
+      new OceanumPcolorLayer({
+        id: "wave-height",
         serviceUrl: SERVICE_URL,
         authHeaders: AUTH_HEADERS,
-        datasource: 'oceanum_wave_glob05',
-        variable: 'hs',
+        layerId: "ecmwf_australia",
+        xvector: "u10",
+        yvector: "v10",
         time,
         level,
-        colormap: {
-          scale: [
-            '#313695', '#4575b4', '#74add1', '#abd9e9',
-            '#fee090', '#fdae61', '#f46d43', '#d73027',
-          ],
-          domain: [0, 1, 2, 3, 4, 5, 6, 8],
-        },
+        colormap: COLORMAP,
         opacity: 0.8,
+        scale: 1.92,
         pickable: true,
         onDataLoad: handleDataLoad,
-        onError: errorHooks,
+        errorHandlers: errorHooks,
       }),
     );
   }
 
-  if (activeLayer === 'particle') {
+  if (activeLayer === "particle") {
     layers.push(
-      new DatameshParticleLayer({
-        id: 'wind',
+      new OceanumParticleLayer({
+        id: "wind",
         serviceUrl: SERVICE_URL,
         authHeaders: AUTH_HEADERS,
-        datasource: 'oceanum_era5_wind10m',
-        uVariable: 'u10',
-        vVariable: 'v10',
+        layerId: "ecmwf_australia",
+        xvector: "u10",
+        yvector: "v10",
         time,
         npart: 5000,
         speed: 2.0,
-        colormap: {
-          scale: ['#f7fbff', '#6baed6', '#08306b'],
-          domain: [0, 10, 25],
-        },
+        colormap: COLORMAP,
         onDataLoad: handleDataLoad,
-        onError: errorHooks,
+        errorHandlers: errorHooks,
       }),
     );
   }
 
-  if (activeLayer === 'contour') {
+  if (activeLayer === "partmesh") {
     layers.push(
-      new DatameshContourLayer({
-        id: 'pressure',
+      new OceanumPartmeshLayer({
+        id: "wind-mesh",
         serviceUrl: SERVICE_URL,
         authHeaders: AUTH_HEADERS,
-        datasource: 'oceanum_era5_msl',
-        variable: 'msl',
+        layerId: "ecmwf_australia",
+        xvector: "u10",
+        yvector: "v10",
         time,
-        levels: [990, 995, 1000, 1005, 1010, 1015, 1020, 1025, 1030],
-        colormap: {
-          scale: ['#313695', '#74add1', '#fee090', '#d73027'],
-          domain: [990, 1000, 1015, 1030],
-        },
+        speed: 2.0,
+        colormap: COLORMAP,
         onDataLoad: handleDataLoad,
-        onError: errorHooks,
+        errorHandlers: errorHooks,
+        meshShape: "arrow",
+      }),
+    );
+  }
+
+  if (activeLayer === "contour") {
+    layers.push(
+      new OceanumContourLayer({
+        id: "pressure",
+        serviceUrl: SERVICE_URL,
+        authHeaders: AUTH_HEADERS,
+        layerId: "ecmwf_australia",
+        xvector: "u10",
+        yvector: "v10",
+        time,
+        levels: [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21],
+        colormap: COLORMAP,
+        onDataLoad: handleDataLoad,
+        errorHandlers: errorHooks,
       }),
     );
   }
@@ -143,9 +202,13 @@ const AUTH_HEADERS = { Authorization: 'Bearer YOUR_TOKEN' };`}</pre>
       <div className="controls">
         <label>
           Layer:
-          <select value={activeLayer} onChange={(e) => setActiveLayer(e.target.value)}>
+          <select
+            value={activeLayer}
+            onChange={(e) => setActiveLayer(e.target.value)}
+          >
             <option value="pcolor">Pcolor (scalar)</option>
             <option value="particle">Particle (vector)</option>
+            <option value="partmesh">Particle Mesh (vector)</option>
             <option value="contour">Contour (scalar)</option>
           </select>
         </label>
@@ -186,10 +249,18 @@ const AUTH_HEADERS = { Authorization: 'Bearer YOUR_TOKEN' };`}</pre>
         controller={true}
         layers={layers}
         views={new MapView({ repeat: true })}
-      />
+      >
+        {MAPBOX_TOKEN && (
+          <Map
+            mapboxAccessToken={MAPBOX_TOKEN}
+            mapStyle={MAPBOX_STYLE}
+            reuseMaps
+          />
+        )}
+      </DeckGL>
     </>
   );
 }
 
-const root = createRoot(document.getElementById('app'));
+const root = createRoot(document.getElementById("app"));
 root.render(<App />);
