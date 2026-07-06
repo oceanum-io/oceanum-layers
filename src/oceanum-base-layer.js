@@ -7,7 +7,13 @@ import {
   indexRange,
   sliceDataset,
 } from "./utils/dataset-slice.js";
-import { getViewportBbox, bboxContained, debounce } from "./utils/viewport.js";
+import {
+  getViewportBbox,
+  bboxContained,
+  bboxIntersects,
+  computeDataExtent,
+  debounce,
+} from "./utils/viewport.js";
 
 /**
  * Colormap configuration for data-driven colour mapping.
@@ -73,6 +79,8 @@ const defaultProps = {
   visible: { type: "boolean", value: true },
   viewportPadding: { type: "number", value: 0.1 },
   debounceWait: { type: "number", value: 100 },
+  minZoom: { type: "number", value: null },
+  maxZoom: { type: "number", value: null },
   onDataLoad: { type: "function", value: null },
   errorHandlers: { type: "object", value: null },
   xvector: { type: "string", value: null },
@@ -108,6 +116,8 @@ const defaultProps = {
  * @property {boolean} [visible=true] - Whether the layer is rendered.
  * @property {number} [viewportPadding=0.1] - Fractional padding around the viewport bbox for prefetching.
  * @property {number} [debounceWait=100] - Debounce delay in ms for viewport-triggered slicing.
+ * @property {number|null} [minZoom=null] - Minimum zoom level at which data is loaded. Below this zoom data is cleared.
+ * @property {number|null} [maxZoom=null] - Maximum zoom level at which data is loaded. Above this zoom data is cleared.
  * @property {OnDataLoadCallback} [onDataLoad] - Callback fired after dataset metadata is loaded.
  * @property {ErrorHandlers} [errorHandlers] - Custom error handler callbacks.
  * @property {string} [xvector] - Name of the x-component variable (e.g. `"u10"`).
@@ -138,6 +148,7 @@ export default class OceanumBaseLayer extends CompositeLayer {
       latRange: [0, 0],
       lonRange: [0, 0],
       fetchedBbox: null,
+      dataExtent: null,
       slicedData: null,
       datakeys: null,
       debouncedSlice: debounce(
@@ -181,6 +192,12 @@ export default class OceanumBaseLayer extends CompositeLayer {
     // If dataset not loaded yet, nothing else to do
     if (!this.state.dataset) return;
 
+    // Layer just became visible — ensure we have a current slice
+    if (props.visible && !oldProps.visible) {
+      this._requestSlice();
+      return;
+    }
+
     let needsSlice = false;
 
     // Time changed
@@ -211,18 +228,62 @@ export default class OceanumBaseLayer extends CompositeLayer {
 
     // Viewport changed: debounce (rapid continuous changes)
     if (changeFlags.viewportChanged && this.context.viewport) {
-      const bbox = getViewportBbox(
-        this.context.viewport,
-        props.viewportPadding,
-      );
-      if (!bboxContained(bbox, this.state.fetchedBbox)) {
-        const lonR = indexRange(this.state.lons, bbox.west, bbox.east);
-        const latR = indexRange(this.state.lats, bbox.south, bbox.north);
-        this.setState({ latRange: latR, lonRange: lonR, fetchedBbox: bbox });
-        if (this.state.debouncedSlice) {
-          this.state.debouncedSlice();
-        }
+      this._handleViewportChange(props);
+    }
+  }
+
+  /**
+   * Handle a viewport change: check zoom guards and data-extent intersection,
+   * then debounce a slice request if new data is needed.
+   *
+   * @param {object} props - Current layer props.
+   * @private
+   */
+  _handleViewportChange(props) {
+    const { viewport } = this.context;
+    const { minZoom, maxZoom, viewportPadding } = props;
+
+    // Zoom-level guards
+    if (minZoom !== null && viewport.zoom < minZoom) {
+      this._clearData();
+      return;
+    }
+    if (maxZoom !== null && viewport.zoom > maxZoom) {
+      this._clearData();
+      return;
+    }
+
+    const bbox = getViewportBbox(viewport, viewportPadding);
+
+    // Skip fetch when viewport doesn't overlap this layer's data extent
+    if (this.state.dataExtent && !bboxIntersects(bbox, this.state.dataExtent)) {
+      this._clearData();
+      return;
+    }
+
+    if (!bboxContained(bbox, this.state.fetchedBbox)) {
+      const lonR = indexRange(this.state.lons, bbox.west, bbox.east);
+      const latR = indexRange(this.state.lats, bbox.south, bbox.north);
+      this.setState({ latRange: latR, lonRange: lonR, fetchedBbox: bbox });
+      if (this.state.debouncedSlice) {
+        this.state.debouncedSlice();
       }
+    }
+  }
+
+  /**
+   * Cancel any pending debounced slice and reset the fetched bbox.
+   * Called when the viewport moves outside the layer's data extent or zoom range.
+   * Does NOT clear slicedData — destroying the inner layer triggers a luma.gl
+   * PipelineFactory error on finalization. Viewport clipping hides out-of-view
+   * data, and clearing fetchedBbox forces a re-fetch when the viewport returns.
+   *
+   * @private
+   */
+  _clearData() {
+    if (this.state.debouncedSlice) this.state.debouncedSlice.cancel();
+    if (this.state.fetchedBbox !== null) {
+      this.setState({ fetchedBbox: null });
     }
   }
 
@@ -373,10 +434,17 @@ export default class OceanumBaseLayer extends CompositeLayer {
         }
       }
 
-      // Fetch coordinate arrays
+      // Fetch coordinate arrays using explicit full-range slice specs so that
+      // DataVar.get() returns a plain typed array usable for indexRange/computeDataExtent.
+      const xDim = dataset.dimensions[coordNames.x];
+      const yDim = dataset.dimensions[coordNames.y];
       const [lons, lats, times] = await Promise.all([
-        dataset.variables[coordNames.x]?.get(),
-        dataset.variables[coordNames.y]?.get(),
+        dataset.variables[coordNames.x]?.get([
+          { start: 0, stop: xDim, step: null },
+        ]),
+        dataset.variables[coordNames.y]?.get([
+          { start: 0, stop: yDim, step: null },
+        ]),
         coordNames.t && dataset.variables[coordNames.t]
           ? dataset.variables[coordNames.t].get()
           : null,
@@ -386,6 +454,13 @@ export default class OceanumBaseLayer extends CompositeLayer {
         coordNames.z && dataset.dimensions[coordNames.z]
           ? dataset.dimensions[coordNames.z]
           : 0;
+
+      // Compute the dataset's full geographic extent from coordinate arrays
+      const dataExtent = computeDataExtent(
+        lons,
+        lats,
+        dataset.attributes ?? null,
+      );
 
       // Resolve initial indices
       const timeIndex =
@@ -424,6 +499,7 @@ export default class OceanumBaseLayer extends CompositeLayer {
         latRange,
         lonRange,
         fetchedBbox,
+        dataExtent,
         datakeys,
       });
 
@@ -440,7 +516,6 @@ export default class OceanumBaseLayer extends CompositeLayer {
         });
       }
 
-      // Request initial slice
       this._requestSlice();
     } catch (e) {
       this._fireError("metadata", {
