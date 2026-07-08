@@ -1,3 +1,6 @@
+# This package is now in oceanum-js as @oceanum/layers
+
+
 # @oceanum/deck-gl-datamesh-layers
 
 deck.gl layers for visualising gridded data from [Oceanum Datamesh](https://oceanum.io/datamesh-environmental-data-platform/) zarr datasets.
